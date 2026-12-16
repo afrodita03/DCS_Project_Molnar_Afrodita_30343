@@ -1,24 +1,10 @@
-
 package UVS_Fuzzy;
 
+import Components.*;
+import DataObjects.*;
+import DataOnly.*;
+import Enumerations.*;
 import java.util.ArrayList;
-import Components.Activation;
-import Components.Condition;
-import Components.GuardMapping;
-import Components.PetriNet;
-import Components.PetriNetWindow;
-import Components.PetriTransition;
-import DataObjects.DataFuzzy;
-import DataObjects.DataTransfer;
-import DataOnly.FLRS;
-import DataOnly.FV;
-import DataOnly.Fuzzy;
-import DataOnly.PlaceNameWithWeight;
-import DataOnly.TransferOperation;
-import Enumerations.FZ;
-import Enumerations.LogicConnector;
-import Enumerations.TransitionCondition;
-import Enumerations.TransitionOperation;
 
 public class Lane1 {
     public static void main(String[] args) {
@@ -28,8 +14,9 @@ public class Lane1 {
                 new FV(FZ.PM), new FV(FZ.PL));
 
         PetriNet pn = new PetriNet();
-        pn.PetriNetName = "Fuzzy Lane 1";
+        pn.PetriNetName = "Fuzzy Lane 1 and Exit Lane 1";
         pn.NetworkPort = 1081;
+        pn.NonBooking = true;
 
         DataFuzzy input = new DataFuzzy();
         input.SetName("P_i");
@@ -45,8 +32,8 @@ public class Lane1 {
 
         DataFuzzy trafficLight = new DataFuzzy();
         trafficLight.SetName("P_TL");
-        trafficLight.SetValue(new Fuzzy(0F));
-        pn.ConstantPlaceList.add(trafficLight);
+        trafficLight.SetValue(new Fuzzy(-1F));
+        pn.PlaceList.add(trafficLight);
 
         DataFuzzy green = new DataFuzzy();
         green.SetName("green");
@@ -57,6 +44,14 @@ public class Lane1 {
         output.SetName("P_out");
         output.Value = new TransferOperation("localhost", "1080", "P_i1");
         pn.PlaceList.add(output);
+
+        DataFuzzy P_exit_in = new DataFuzzy();
+        P_exit_in.SetName("P_exit_in");
+        pn.PlaceList.add(P_exit_in);
+
+        DataFuzzy P_exit = new DataFuzzy();
+        P_exit.SetName("P_exit");
+        pn.PlaceList.add(P_exit);
 
         PetriTransition tIn = new PetriTransition(pn);
         tIn.TransitionName = "t_in";
@@ -105,7 +100,6 @@ public class Lane1 {
         PetriTransition tOut = new PetriTransition(pn);
         tOut.TransitionName = "t_out";
         tOut.InputPlaceName.add("lane");
-        tOut.InputPlaceName.add("P_TL");
 
         Condition hasTraffic = new Condition(
                 tOut, "lane", TransitionCondition.NotNull);
@@ -122,16 +116,31 @@ public class Lane1 {
                 tOut, "lane",
                 TransitionOperation.SendOverNetwork, "P_out"));
 
-        outGuard.Activations.add(new Activation(
-                tOut, "P_TL",
-                TransitionOperation.Move, "P_TL"));
-
         tOut.GuardMappingList.add(outGuard);
         tOut.Delay = 5;
         pn.Transitions.add(tOut);
 
-        System.out.println(
-                "Fuzzy Lane 1 ready; destination: intersection P_i1 on port 1080");
+        PetriTransition t_exit = new PetriTransition(pn);
+        t_exit.TransitionName = "t_exit";
+        t_exit.InputPlaceName.add("P_exit_in");
+
+        GuardMapping t_exitGuard = new GuardMapping();
+        t_exitGuard.condition = new Condition(
+                t_exit, "P_exit_in", TransitionCondition.NotNull);
+
+        ArrayList<PlaceNameWithWeight> t_exitWeights = new ArrayList<>();
+        t_exitWeights.add(new PlaceNameWithWeight("P_exit_in", 1F));
+
+        ArrayList<String> t_exitOutputs = new ArrayList<>();
+        t_exitOutputs.add("P_exit");
+
+        t_exitGuard.Activations.add(new Activation(
+                t_exit, moveRules, t_exitWeights,
+                TransitionOperation.FLRS, t_exitOutputs));
+
+        t_exit.GuardMappingList.add(t_exitGuard);
+        t_exit.Delay = 0;
+        pn.Transitions.add(t_exit);
 
         pn.Delay = 1000;
 

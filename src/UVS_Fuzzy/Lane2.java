@@ -1,158 +1,219 @@
 package UVS_Fuzzy;
 
-import Components.Activation;
-import Components.Condition;
-import Components.GuardMapping;
-import Components.PetriNet;
-import Components.PetriNetWindow;
-import Components.PetriTransition;
-import DataObjects.DataFuzzy;
-import DataObjects.DataTransfer;
-import DataOnly.FLRS;
-import DataOnly.FV;
-import DataOnly.Fuzzy;
-import DataOnly.PlaceNameWithWeight;
-import DataOnly.TransferOperation;
-import Enumerations.FZ;
-import Enumerations.LogicConnector;
-import Enumerations.TransitionCondition;
-import Enumerations.TransitionOperation;
+import Components.*;
+import DataObjects.*;
+import DataOnly.*;
+import Enumerations.*;
 import java.util.ArrayList;
-import java.util.List;
 
 public class Lane2 {
-    public static final int NETWORK_PORT = 1082;
-    private static final int INTERSECTION_PORT = 1080;
-    private static final String TRAFFIC_LIGHT_PLACE = "P_TL";
-
     public static void main(String[] args) {
-        PetriNet pn = createPetriNet();
-        System.out.println("Fuzzy Lane 2 ready to send to intersection P_i2 on port " + INTERSECTION_PORT);
-        PetriNetWindow frame = new PetriNetWindow(false);
-        frame.petriNet = pn;
-        frame.setVisible(true);
-    }
 
-    static PetriNet createPetriNet() {
         PetriNet pn = new PetriNet();
-        pn.PetriNetName = "Fuzzy Lane 2";
-        pn.NetworkPort = NETWORK_PORT;
+        pn.PetriNetName = "Fuzzy Lane 2 and Exit Lane 2";
+        pn.NetworkPort = 1082;
         pn.Delay = 1000;
         pn.NonBooking = true;
 
-        addPlace(pn, "P_R");
-        addPlace(pn, "P_st");
-        addPlace(pn, "P_l");
-        addPlace(pn, "lane");
-        addPlace(pn, "P_sup");
-        addPlace(pn, TRAFFIC_LIGHT_PLACE).SetValue(new Fuzzy(-1F));
-        addConstant(pn, "green", 0F);
-        addTransfer(pn, "P_out", INTERSECTION_PORT, "P_i2");
+        FLRS plusRules = new FLRS(
+                new FV(FZ.NL), new FV(FZ.NL), new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR),
+                new FV(FZ.NL), new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR), new FV(FZ.PM),
+                new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR), new FV(FZ.PM), new FV(FZ.PL),
+                new FV(FZ.NM), new FV(FZ.ZR), new FV(FZ.PM), new FV(FZ.PL), new FV(FZ.PL),
+                new FV(FZ.ZR), new FV(FZ.PM), new FV(FZ.PL), new FV(FZ.PL), new FV(FZ.PL));
 
-        addMerge(pn, "t_in", "P_R", "P_st", "P_l");
-        addFuzzyMove(pn, "t_send", "P_l", "lane", "P_sup");
+        FLRS moveRules = new FLRS(
+                new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR),
+                new FV(FZ.PM), new FV(FZ.PL));
 
-        PetriTransition tOut = new PetriTransition(pn);
-        tOut.TransitionName = "t_out";
-        tOut.InputPlaceName.add("lane");
+        FLRS moveTwoRules = new FLRS(
+                new FV(FZ.NL, FZ.NL), new FV(FZ.NM, FZ.NM),
+                new FV(FZ.ZR, FZ.ZR), new FV(FZ.PM, FZ.PM),
+                new FV(FZ.PL, FZ.PL));
 
-        Condition hasTraffic = new Condition(
-                tOut, "lane", TransitionCondition.NotNull);
-        Condition isGreen = new Condition(
-                tOut, TRAFFIC_LIGHT_PLACE, TransitionCondition.Equal, "green");
-        hasTraffic.SetNextCondition(LogicConnector.AND, isGreen);
+        DataFuzzy P_R = new DataFuzzy();
+        P_R.SetName("P_R");
+        pn.PlaceList.add(P_R);
 
-        GuardMapping outGuard = new GuardMapping();
-        outGuard.condition = hasTraffic;
-        outGuard.Activations.add(new Activation(
-                tOut, "lane", TransitionOperation.SendOverNetwork, "P_out"));
-        tOut.GuardMappingList.add(outGuard);
-        tOut.Delay = 5;
-        pn.Transitions.add(tOut);
+        DataFuzzy P_st = new DataFuzzy();
+        P_st.SetName("P_st");
+        pn.PlaceList.add(P_st);
 
-        return pn;
-    }
+        DataFuzzy P_l = new DataFuzzy();
+        P_l.SetName("P_l");
+        pn.PlaceList.add(P_l);
 
-    private static final FLRS ADDITION_RULES = new FLRS(
-            new FV(FZ.NL), new FV(FZ.NL), new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR),
-            new FV(FZ.NL), new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR), new FV(FZ.PM),
-            new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR), new FV(FZ.PM), new FV(FZ.PL),
-            new FV(FZ.NM), new FV(FZ.ZR), new FV(FZ.PM), new FV(FZ.PL), new FV(FZ.PL),
-            new FV(FZ.ZR), new FV(FZ.PM), new FV(FZ.PL), new FV(FZ.PL), new FV(FZ.PL)
-    );
+        DataFuzzy lane = new DataFuzzy();
+        lane.SetName("lane");
+        pn.PlaceList.add(lane);
 
-    private static final FLRS MOVE_RULES = new FLRS(
-            new FV(FZ.NL, FZ.NL), new FV(FZ.NM, FZ.NM), new FV(FZ.ZR, FZ.ZR),
-            new FV(FZ.PM, FZ.PM), new FV(FZ.PL, FZ.PL)
-    );
+        DataFuzzy P_sup = new DataFuzzy();
+        P_sup.SetName("P_sup");
+        pn.PlaceList.add(P_sup);
 
-    static DataFuzzy addPlace(PetriNet pn, String name) {
-        DataFuzzy place = new DataFuzzy();
-        place.SetName(name);
-        pn.PlaceList.add(place);
-        return place;
-    }
+        DataFuzzy P_TL = new DataFuzzy();
+        P_TL.SetName("P_TL");
+        P_TL.SetValue(new Fuzzy(-1F));
+        pn.PlaceList.add(P_TL);
 
-    static void addConstant(PetriNet pn, String name, float value) {
-        DataFuzzy constant = new DataFuzzy();
-        constant.SetName(name);
-        constant.SetValue(new Fuzzy(value));
-        pn.ConstantPlaceList.add(constant);
-    }
+        DataFuzzy green = new DataFuzzy();
+        green.SetName("green");
+        green.SetValue(new Fuzzy(0F));
+        pn.ConstantPlaceList.add(green);
 
-    static void addTransfer(PetriNet pn, String name, int port, String destination) {
-        DataTransfer transfer = new DataTransfer();
-        transfer.SetName(name);
-        transfer.Value = new TransferOperation("localhost", String.valueOf(port), destination);
-        pn.PlaceList.add(transfer);
-    }
+        DataTransfer P_out = new DataTransfer();
+        P_out.SetName("P_out");
+        P_out.Value = new TransferOperation("localhost", "1080", "P_i2");
+        pn.PlaceList.add(P_out);
 
-    static void addMerge(PetriNet pn, String name, String first, String second, String output) {
-        addRuleTransition(pn, name, ADDITION_RULES, List.of(first, second), output);
-    }
+        DataFuzzy P_exit_in = new DataFuzzy();
+        P_exit_in.SetName("P_exit_in");
+        pn.PlaceList.add(P_exit_in);
 
-    static void addFuzzyMove(PetriNet pn, String name, String input, String... outputs) {
-        addRuleTransition(pn, name, MOVE_RULES, List.of(input), outputs);
-    }
+        DataFuzzy P_moved = new DataFuzzy();
+        P_moved.SetName("P_moved");
+        pn.PlaceList.add(P_moved);
 
-    static void addFlow(PetriNet pn, String name, String input, String output, TransitionOperation operation) {
-        PetriTransition transition = new PetriTransition(pn);
-        transition.TransitionName = name;
-        transition.InputPlaceName.add(input);
-        transition.Delay = 0;
+        DataTransfer P_Exit2 = new DataTransfer();
+        P_Exit2.SetName("P_Exit2");
+        P_Exit2.Value = new TransferOperation("localhost", "1089", "P_i1");
+        pn.PlaceList.add(P_Exit2);
 
-        GuardMapping guard = new GuardMapping();
-        guard.condition = new Condition(transition, input, TransitionCondition.NotNull);
-        guard.Activations.add(new Activation(transition, input, operation, output));
-        transition.GuardMappingList.add(guard);
-        pn.Transitions.add(transition);
-    }
+        PetriTransition t_in = new PetriTransition(pn);
+        t_in.TransitionName = "t_in";
+        t_in.InputPlaceName.add("P_R");
+        t_in.InputPlaceName.add("P_st");
 
-    private static void addRuleTransition(PetriNet pn, String name, FLRS rules,
-                                          List<String> inputs, String... outputs) {
-        PetriTransition transition = new PetriTransition(pn);
-        transition.TransitionName = name;
-        transition.InputPlaceName.addAll(inputs);
-        transition.Delay = 0;
+        Condition t_inCondition1 = new Condition(
+                t_in, "P_R", TransitionCondition.NotNull);
 
-        GuardMapping guard = new GuardMapping();
-        ArrayList<PlaceNameWithWeight> weights = new ArrayList<>();
-        Condition previous = null;
-        for (String input : inputs) {
-            Condition condition = new Condition(transition, input, TransitionCondition.NotNull);
-            if (previous == null) {
-                guard.condition = condition;
-            } else {
-                previous.SetNextCondition(LogicConnector.AND, condition);
-            }
-            previous = condition;
-            weights.add(new PlaceNameWithWeight(input, 1F));
-        }
-        previous.SetNextCondition(LogicConnector.AND,
-                new Condition(transition, outputs[0], TransitionCondition.IsNull));
-        guard.Activations.add(new Activation(transition, rules, weights,
-                TransitionOperation.FLRS, new ArrayList<>(List.of(outputs))));
-        transition.GuardMappingList.add(guard);
-        pn.Transitions.add(transition);
+        Condition t_inCondition2 = new Condition(
+                t_in, "P_st", TransitionCondition.NotNull);
+
+        Condition t_inCondition3 = new Condition(
+                t_in, "P_l", TransitionCondition.IsNull);
+
+        t_inCondition1.SetNextCondition(LogicConnector.AND, t_inCondition2);
+        t_inCondition2.SetNextCondition(LogicConnector.AND, t_inCondition3);
+
+        GuardMapping t_inGuard = new GuardMapping();
+        t_inGuard.condition = t_inCondition1;
+
+        ArrayList<PlaceNameWithWeight> t_inWeights = new ArrayList<>();
+        t_inWeights.add(new PlaceNameWithWeight("P_R", 1F));
+        t_inWeights.add(new PlaceNameWithWeight("P_st", 1F));
+
+        ArrayList<String> t_inOutputs = new ArrayList<>();
+        t_inOutputs.add("P_l");
+
+        t_inGuard.Activations.add(new Activation(
+                t_in, plusRules, t_inWeights,
+                TransitionOperation.FLRS, t_inOutputs));
+
+        t_in.GuardMappingList.add(t_inGuard);
+        t_in.Delay = 0;
+        pn.Transitions.add(t_in);
+
+        PetriTransition t_send = new PetriTransition(pn);
+        t_send.TransitionName = "t_send";
+        t_send.InputPlaceName.add("P_l");
+
+        Condition t_sendCondition1 = new Condition(
+                t_send, "P_l", TransitionCondition.NotNull);
+
+        Condition t_sendCondition2 = new Condition(
+                t_send, "lane", TransitionCondition.IsNull);
+
+        t_sendCondition1.SetNextCondition(LogicConnector.AND, t_sendCondition2);
+
+        GuardMapping t_sendGuard = new GuardMapping();
+        t_sendGuard.condition = t_sendCondition1;
+
+        ArrayList<PlaceNameWithWeight> t_sendWeights = new ArrayList<>();
+        t_sendWeights.add(new PlaceNameWithWeight("P_l", 1F));
+
+        ArrayList<String> t_sendOutputs = new ArrayList<>();
+        t_sendOutputs.add("lane");
+        t_sendOutputs.add("P_sup");
+
+        t_sendGuard.Activations.add(new Activation(
+                t_send, moveTwoRules, t_sendWeights,
+                TransitionOperation.FLRS, t_sendOutputs));
+
+        t_send.GuardMappingList.add(t_sendGuard);
+        t_send.Delay = 0;
+        pn.Transitions.add(t_send);
+
+        PetriTransition t_out = new PetriTransition(pn);
+        t_out.TransitionName = "t_out";
+        t_out.InputPlaceName.add("lane");
+
+        Condition t_outCondition1 = new Condition(
+                t_out, "lane", TransitionCondition.NotNull);
+
+        Condition t_outCondition2 = new Condition(
+                t_out, "P_TL", TransitionCondition.Equal, "green");
+
+        t_outCondition1.SetNextCondition(LogicConnector.AND, t_outCondition2);
+
+        GuardMapping t_outGuard = new GuardMapping();
+        t_outGuard.condition = t_outCondition1;
+
+        t_outGuard.Activations.add(new Activation(
+                t_out, "lane",
+                TransitionOperation.SendOverNetwork, "P_out"));
+
+        t_out.GuardMappingList.add(t_outGuard);
+        t_out.Delay = 5;
+        pn.Transitions.add(t_out);
+
+        PetriTransition t_exit = new PetriTransition(pn);
+        t_exit.TransitionName = "t_exit";
+        t_exit.InputPlaceName.add("P_exit_in");
+
+        Condition t_exitCondition1 = new Condition(
+                t_exit, "P_exit_in", TransitionCondition.NotNull);
+
+        Condition t_exitCondition2 = new Condition(
+                t_exit, "P_moved", TransitionCondition.IsNull);
+
+        t_exitCondition1.SetNextCondition(LogicConnector.AND, t_exitCondition2);
+
+        GuardMapping t_exitGuard = new GuardMapping();
+        t_exitGuard.condition = t_exitCondition1;
+
+        ArrayList<PlaceNameWithWeight> t_exitWeights = new ArrayList<>();
+        t_exitWeights.add(new PlaceNameWithWeight("P_exit_in", 1F));
+
+        ArrayList<String> t_exitOutputs = new ArrayList<>();
+        t_exitOutputs.add("P_moved");
+
+        t_exitGuard.Activations.add(new Activation(
+                t_exit, moveRules, t_exitWeights,
+                TransitionOperation.FLRS, t_exitOutputs));
+
+        t_exit.GuardMappingList.add(t_exitGuard);
+        t_exit.Delay = 0;
+        pn.Transitions.add(t_exit);
+
+        PetriTransition t_exit_send = new PetriTransition(pn);
+        t_exit_send.TransitionName = "t_exit_send";
+        t_exit_send.InputPlaceName.add("P_moved");
+
+        GuardMapping t_exit_sendGuard = new GuardMapping();
+        t_exit_sendGuard.condition = new Condition(
+                t_exit_send, "P_moved", TransitionCondition.NotNull);
+
+        t_exit_sendGuard.Activations.add(new Activation(
+                t_exit_send, "P_moved",
+                TransitionOperation.SendOverNetwork, "P_Exit2"));
+
+        t_exit_send.GuardMappingList.add(t_exit_sendGuard);
+        t_exit_send.Delay = 0;
+        pn.Transitions.add(t_exit_send);
+
+        PetriNetWindow frame = new PetriNetWindow(false);
+        frame.petriNet = pn;
+        frame.setVisible(true);
     }
 }
