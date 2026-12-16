@@ -66,6 +66,11 @@ public class Lane2 {
         P_out.Value = new TransferOperation("localhost", "1080", "P_i2");
         pn.PlaceList.add(P_out);
 
+        DataTransfer P_sup_out = new DataTransfer();
+        P_sup_out.SetName("P_sup_out");
+        P_sup_out.Value = new TransferOperation("localhost", "1092", "f2");
+        pn.PlaceList.add(P_sup_out);
+
         DataFuzzy P_exit_in = new DataFuzzy();
         P_exit_in.SetName("P_exit_in");
         pn.PlaceList.add(P_exit_in);
@@ -143,6 +148,22 @@ public class Lane2 {
         t_send.GuardMappingList.add(t_sendGuard);
         t_send.Delay = 0;
         pn.Transitions.add(t_send);
+
+        PetriTransition t_sup = new PetriTransition(pn);
+        t_sup.TransitionName = "t_sup";
+        t_sup.InputPlaceName.add("P_sup");
+
+        GuardMapping supGuard = new GuardMapping();
+        supGuard.condition = new Condition(
+                t_sup, "P_sup", TransitionCondition.NotNull);
+
+        supGuard.Activations.add(new Activation(
+                t_sup, "P_sup",
+                TransitionOperation.SendOverNetwork, "P_sup_out"));
+
+        t_sup.GuardMappingList.add(supGuard);
+        t_sup.Delay = 0;
+        pn.Transitions.add(t_sup);
 
         PetriTransition t_out = new PetriTransition(pn);
         t_out.TransitionName = "t_out";

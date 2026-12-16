@@ -13,6 +13,11 @@ public class Lane3 {
                 new FV(FZ.NL), new FV(FZ.NM), new FV(FZ.ZR),
                 new FV(FZ.PM), new FV(FZ.PL));
 
+        FLRS moveTwoRules = new FLRS(
+                new FV(FZ.NL, FZ.NL), new FV(FZ.NM, FZ.NM),
+                new FV(FZ.ZR, FZ.ZR), new FV(FZ.PM, FZ.PM),
+                new FV(FZ.PL, FZ.PL));
+
         PetriNet pn = new PetriNet();
         pn.PetriNetName = "Fuzzy Lane 3 and Exit Lane 3";
         pn.NetworkPort = 1083;
@@ -30,6 +35,10 @@ public class Lane3 {
         lane_end.SetName("lane");
         pn.PlaceList.add(lane_end);
 
+        DataFuzzy P_sup = new DataFuzzy();
+        P_sup.SetName("P_sup");
+        pn.PlaceList.add(P_sup);
+
         DataFuzzy trafficLight = new DataFuzzy();
         trafficLight.SetName("P_TL");
         trafficLight.SetValue(new Fuzzy(-1F));
@@ -44,6 +53,11 @@ public class Lane3 {
         output.SetName("P_out");
         output.Value = new TransferOperation("localhost", "1080", "P_i3");
         pn.PlaceList.add(output);
+
+        DataTransfer P_sup_out = new DataTransfer();
+        P_sup_out.SetName("P_sup_out");
+        P_sup_out.Value = new TransferOperation("localhost", "1092", "f3");
+        pn.PlaceList.add(P_sup_out);
 
         DataFuzzy P_exit_in = new DataFuzzy();
         P_exit_in.SetName("P_exit_in");
@@ -88,14 +102,31 @@ public class Lane3 {
 
         ArrayList<String> sendOutputs = new ArrayList<>();
         sendOutputs.add("lane");
+        sendOutputs.add("P_sup");
 
         sendGuard.Activations.add(new Activation(
-                tSend, moveRules, sendWeights,
+                tSend, moveTwoRules, sendWeights,
                 TransitionOperation.FLRS, sendOutputs));
 
         tSend.GuardMappingList.add(sendGuard);
         tSend.Delay = 0;
         pn.Transitions.add(tSend);
+
+        PetriTransition t_sup = new PetriTransition(pn);
+        t_sup.TransitionName = "t_sup";
+        t_sup.InputPlaceName.add("P_sup");
+
+        GuardMapping supGuard = new GuardMapping();
+        supGuard.condition = new Condition(
+                t_sup, "P_sup", TransitionCondition.NotNull);
+
+        supGuard.Activations.add(new Activation(
+                t_sup, "P_sup",
+                TransitionOperation.SendOverNetwork, "P_sup_out"));
+
+        t_sup.GuardMappingList.add(supGuard);
+        t_sup.Delay = 0;
+        pn.Transitions.add(t_sup);
 
         PetriTransition tOut = new PetriTransition(pn);
         tOut.TransitionName = "t_out";
